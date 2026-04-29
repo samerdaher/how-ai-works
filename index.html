@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Architecture Explorer: LLM + RAG + Vector DB</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #060b18;
+  color: #e2e8f0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  overflow-x: hidden;
+}
+
+.title-bar {
+  text-align: center;
+  padding: 22px 20px 10px;
+}
+.title-bar h1 { font-size: 20px; font-weight: 700; color: #60a5fa; letter-spacing: 0.3px; }
+.title-bar p  { font-size: 12px; color: #475569; margin-top: 4px; }
+
+/* ── 6-step flow ── */
+.flow-section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 20px;
+  gap: 0;
+  flex-wrap: nowrap;
+}
+.flow-step {
+  background: linear-gradient(135deg, #101c38 0%, #0d1526 100%);
+  border: 1.5px solid #1e293b;
+  border-radius: 12px;
+  padding: 12px 14px;
+  min-width: 118px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.22s ease;
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+}
+.flow-step:hover, .flow-step.hl {
+  box-shadow: 0 0 22px rgba(96,165,250,0.4);
+  transform: translateY(-3px);
+}
+.step-num {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: #fff;
+  margin: 0 auto 7px;
+}
+.flow-step h3 { font-size: 12px; font-weight: 600; }
+.flow-step p  { font-size: 10px; color: #475569; margin-top: 2px; }
+.flow-arrow {
+  width: 28px; text-align: center; color: #334155;
+  font-size: 16px; flex-shrink: 0;
+}
+
+/* Step color themes */
+.s1 { border-color: #1e40af; } .s1 h3 { color: #93c5fd; } .s1 .step-num { background: #1d4ed8; }
+.s2 { border-color: #14532d; } .s2 h3 { color: #86efac; } .s2 .step-num { background: #166534; }
+.s3 { border-color: #4c1d95; } .s3 h3 { color: #c4b5fd; } .s3 .step-num { background: #7c3aed; }
+.s4 { border-color: #78350f; } .s4 h3 { color: #fcd34d; } .s4 .step-num { background: #b45309; }
+.s5 { border-color: #134e4a; } .s5 h3 { color: #5eead4; } .s5 .step-num { background: #0f766e; }
+.s6 { border-color: #064e3b; } .s6 h3 { color: #6ee7b7; } .s6 .step-num { background: #065f46; }
+
+/* ── Legend ── */
+.legend {
+  display: flex; gap: 18px; justify-content: center;
+  padding: 4px 20px 12px; flex-wrap: wrap;
+}
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 10px; color: #64748b; }
+.legend-dot  { width: 9px; height: 9px; border-radius: 50%; }
+
+/* ── Middle grid ── */
+.middle-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 10px;
+  padding: 0 20px 10px;
+}
+.center-cols {
+  display: grid;
+  grid-column: 2 / 4;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.panel {
+  background: #0b1220;
+  border: 1.5px solid #1e293b;
+  border-radius: 14px;
+  padding: 14px;
+  cursor: pointer;
+  transition: all 0.22s;
+}
+.panel:hover, .panel.hl { transform: translateY(-2px); box-shadow: 0 0 20px rgba(0,0,0,0.6); }
+.panel h2 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 9px; }
+.pitem {
+  background: #0f1b2d;
+  border-radius: 7px; padding: 7px 9px;
+  margin-bottom: 5px; font-size: 11px; color: #94a3b8;
+  border-left: 3px solid transparent;
+}
+.tag { font-size: 10px; color: #475569; margin-top: 8px; }
+
+.p-ing  { border-color: #1e40af; } .p-ing  h2 { color: #60a5fa; } .p-ing  .pitem { border-left-color: #1d4ed8; }
+.p-vec  { border-color: #7c3aed; } .p-vec  h2 { color: #a78bfa; } .p-vec  .pitem { border-left-color: #7c3aed; }
+.p-app  { border-color: #92400e; } .p-app  h2 { color: #fbbf24; } .p-app  .pitem { border-left-color: #d97706; }
+.p-llm  { border-color: #0f766e; } .p-llm  h2 { color: #34d399; } .p-llm  .pitem { border-left-color: #059669; }
+
+/* ── Infrastructure ── */
+.infra-wrap {
+  margin: 0 20px 10px;
+  background: #0b1220;
+  border: 1.5px solid #1e293b;
+  border-radius: 14px;
+  padding: 14px;
+}
+.infra-wrap h2 {
+  font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 1px; color: #475569; text-align: center; margin-bottom: 10px;
+}
+.infra-grid { display: flex; gap: 8px; }
+.iitem {
+  flex: 1; background: #0f1b2d; border-radius: 10px; padding: 10px 8px;
+  text-align: center; cursor: pointer; border: 1.5px solid #1e293b;
+  transition: all 0.2s;
+}
+.iitem:hover, .iitem.hl { border-color: #475569; background: #131f35; transform: translateY(-2px); }
+.iitem .ico { font-size: 22px; margin-bottom: 5px; }
+.iitem h3 { font-size: 11px; font-weight: 600; color: #94a3b8; }
+.iitem p  { font-size: 9px; color: #475569; margin-top: 2px; line-height: 1.4; }
+
+/* ── Info Drawer ── */
+#drawer {
+  position: fixed; right: 0; top: 0; bottom: 0; width: 370px;
+  background: #080e1c; border-left: 1.5px solid #1e293b;
+  padding: 22px 18px 80px; z-index: 200;
+  transform: translateX(100%); transition: transform 0.3s ease;
+  overflow-y: auto;
+}
+#drawer.open { transform: translateX(0); }
+.close-btn {
+  position: absolute; top: 14px; right: 14px;
+  background: #1e293b; border: none; color: #94a3b8;
+  border-radius: 6px; padding: 5px 11px; cursor: pointer; font-size: 12px;
+}
+#drawer h2 { font-size: 17px; color: #f1f5f9; margin-bottom: 5px; }
+.badge {
+  display: inline-block; padding: 3px 9px; border-radius: 99px;
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+  margin-bottom: 14px;
+}
+.dsec { margin-bottom: 18px; }
+.dsec h3 {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.8px; color: #64748b; margin-bottom: 7px;
+}
+.dsec p, .dsec li { font-size: 12px; color: #94a3b8; line-height: 1.65; }
+.dsec ul { padding-left: 15px; }
+.dsec li { margin-bottom: 3px; }
+.hl-box {
+  background: #0f1b2d; border-radius: 8px; padding: 11px 13px;
+  border-left: 3px solid #60a5fa; margin-top: 8px;
+  font-size: 12px; color: #93c5fd; line-height: 1.6; font-style: italic;
+}
+
+/* ── Canvas overlay ── */
+#animCanvas {
+  position: fixed; top: 0; left: 0;
+  pointer-events: none; z-index: 50;
+}
+
+/* ── Walkthrough bar ── */
+.wbar {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 10px 20px;
+  background: #080e1c; border-top: 1px solid #1e293b;
+}
+.wbar button {
+  background: #101c38; border: 1px solid #1d4ed8; color: #93c5fd;
+  border-radius: 7px; padding: 7px 16px; font-size: 12px; cursor: pointer; transition: all 0.2s;
+}
+.wbar button:hover { background: #1d4ed8; color: #fff; }
+.wlabel { font-size: 12px; color: #64748b; min-width: 260px; text-align: center; }
+#playBtn { background: #064e3b; border-color: #059669; color: #6ee7b7; }
+
+/* ── RESPONSIVE: TABLET (≤1023px) ── */
+@media screen and (max-width: 1023px) {
+  .title-bar h1 { font-size: 17px; }
+  .title-bar p { font-size: 11px; }
+
+  /* Stack the 6-step flow vertically — wrapping looks bad with 6 items */
+  .flow-section {
+    flex-direction: column;
+    padding: 10px 18px;
+    gap: 4px;
+    align-items: stretch;
+  }
+  .flow-step { width: 100%; min-width: 0; max-width: 520px; margin: 0 auto; padding: 10px 14px; }
+  .flow-arrow {
+    width: 100%;
+    transform: rotate(90deg);
+    font-size: 14px;
+    height: 14px;
+    line-height: 14px;
+  }
+
+  .middle-grid { grid-template-columns: 1fr 1fr; }
+  .center-cols { grid-column: 1 / 3; grid-template-columns: 1fr 1fr; }
+  .infra-grid { flex-wrap: wrap; }
+  .iitem { flex: 1 1 calc(33.333% - 8px); min-width: 130px; }
+
+  /* Disable particle animation since flow is now vertical */
+  #animCanvas { display: none; }
+}
+
+/* ── RESPONSIVE: MOBILE (≤640px) ── */
+@media screen and (max-width: 640px) {
+  .title-bar { padding: 16px 14px 8px; }
+  .title-bar h1 { font-size: 15px; line-height: 1.3; }
+  .title-bar p { font-size: 10px; }
+
+  /* Stack the 6-step flow vertically with down arrows */
+  .flow-section {
+    flex-direction: column;
+    padding: 10px 14px;
+    gap: 4px;
+  }
+  .flow-step {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 14px;
+  }
+  .flow-step h3 { font-size: 13px; }
+  .flow-step p { font-size: 11px; }
+  .flow-arrow {
+    width: 100%;
+    transform: rotate(90deg);
+    font-size: 14px;
+    height: 14px;
+    line-height: 14px;
+  }
+
+  /* Compact legend */
+  .legend { gap: 8px 12px; padding: 4px 14px 10px; }
+  .legend-item { font-size: 9px; }
+
+  /* Single-column middle grid */
+  .middle-grid {
+    grid-template-columns: 1fr;
+    padding: 0 14px 8px;
+    gap: 8px;
+  }
+  .center-cols {
+    grid-column: 1 / 2;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .panel { padding: 12px; }
+  .panel h2 { font-size: 13px; }
+  .pitem { font-size: 12px; padding: 8px 10px; }
+  .tag { font-size: 11px; }
+
+  /* Infra: 2-up grid on phones */
+  .infra-wrap { margin: 0 14px 8px; padding: 12px; }
+  .infra-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .iitem { padding: 12px 8px; }
+  .iitem h3 { font-size: 12px; }
+  .iitem p { font-size: 10px; }
+
+  /* Drawer takes full width */
+  #drawer { width: 100vw; padding: 20px 16px 80px; }
+  #drawer h2 { font-size: 16px; }
+
+  /* Walkthrough bar */
+  .wbar { flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+  .wbar button { padding: 6px 12px; font-size: 11px; }
+  .wlabel {
+    width: 100%;
+    order: -1;
+    min-width: 0;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  /* Hide flow particles on mobile (they look weird with vertical stacking) */
+  #animCanvas { display: none; }
+}
+
+/* ── PRINT / PDF EXPORT ── */
+@media print {
+  @page { size: 423mm 163mm; margin: 0; }
+  html, body {
+    background: #060b18 !important;
+    width: 423mm;
+    height: 163mm;
+    margin: 0 !important;
+    overflow: hidden !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .wbar, #drawer, #animCanvas { display: none !important; }
+  .panel, .iitem, .flow-step { page-break-inside: avoid; cursor: default; }
+}
+</style>
+</head>
+<body>
+
+<div class="title-bar">
+  <h1>AI System Architecture: LLM + RAG + Vector DB + Infrastructure</h1>
+  <p>Click any component to explore · Use arrow keys or walkthrough to trace a query end-to-end</p>
+</div>
+
+<!-- 6-step main flow -->
+<div class="flow-section">
+  <div class="flow-step s1" id="fs1" onclick="show('query')">
+    <div class="step-num">1</div>
+    <h3>User Query</h3><p>Ask a question</p>
+  </div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step s2" id="fs2" onclick="show('processing')">
+    <div class="step-num">2</div>
+    <h3>Query Processing</h3><p>Clean · Embed · Intent</p>
+  </div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step s3" id="fs3" onclick="show('rag')">
+    <div class="step-num">3</div>
+    <h3>Retrieval (RAG)</h3><p>Vector search · Top-K</p>
+  </div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step s4" id="fs4" onclick="show('prompt')">
+    <div class="step-num">4</div>
+    <h3>Prompt Construction</h3><p>System + Context + Q</p>
+  </div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step s5" id="fs5" onclick="show('llmgen')">
+    <div class="step-num">5</div>
+    <h3>LLM Generation</h3><p>Grounded answer</p>
+  </div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step s6" id="fs6" onclick="show('response')">
+    <div class="step-num">6</div>
+    <h3>Response</h3><p>Answer + sources</p>
+  </div>
+</div>
+
+<!-- Legend -->
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#1d4ed8"></div>Online Query Path</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#7c3aed"></div>Vector / Embedding</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#d97706"></div>Orchestration</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#0f766e"></div>LLM Inference</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#166534"></div>Data Pipeline (offline)</div>
+</div>
+
+<!-- Middle grid -->
+<div class="middle-grid">
+
+  <!-- Data Ingestion -->
+  <div class="panel p-ing" onclick="show('ingestion')">
+    <h2>Data Ingestion Pipeline</h2>
+    <div class="pitem">📄 Extract / Load</div>
+    <div class="pitem">✂️ Chunking</div>
+    <div class="pitem">🔢 Embedding Generation</div>
+    <div class="pitem">🏷️ Metadata Extraction</div>
+    <div class="pitem">💾 Store in Vector DB</div>
+    <div class="tag">Sources: PDFs · Websites · DBs · APIs · Emails</div>
+  </div>
+
+  <!-- Center: Vector DB + App/Orch -->
+  <div class="center-cols">
+    <div class="panel p-vec" onclick="show('vectordb')">
+      <h2>Vector Database</h2>
+      <div class="pitem">📐 High-dim float vectors</div>
+      <div class="pitem">🔍 Cosine / Dot Product similarity</div>
+      <div class="pitem">🔖 Metadata filters</div>
+      <div class="pitem">🏆 Top-K ANN retrieval</div>
+      <div class="tag">Pinecone · Weaviate · Qdrant · Milvus</div>
+    </div>
+    <div class="panel p-app" onclick="show('apporch')">
+      <h2>App / Orchestration</h2>
+      <div class="pitem">🔑 API Gateway (auth, rate-limit)</div>
+      <div class="pitem">🎯 Query Orchestrator</div>
+      <div class="pitem">🔨 Prompt Builder</div>
+      <div class="pitem">✅ Response Post-processor</div>
+      <div class="tag">LangChain · LlamaIndex · Haystack · Custom</div>
+    </div>
+  </div>
+
+  <!-- LLMs -->
+  <div class="panel p-llm" onclick="show('llms')">
+    <h2>LLM(s)</h2>
+    <div class="pitem">🧠 LLM Inference Engine</div>
+    <div class="pitem">☁️ OpenAI · Anthropic</div>
+    <div class="pitem">🦙 Meta Llama · Mistral</div>
+    <div class="pitem">🏠 Local (vLLM, Ollama)</div>
+    <div class="tag">Hosted or Self-Hosted</div>
+  </div>
+
+</div>
+
+<!-- Infrastructure -->
+<div class="infra-wrap">
+  <h2>Infrastructure Layer — Compute · Storage · Network</h2>
+  <div class="infra-grid">
+    <div class="iitem" id="ii-gpu" onclick="show('gpu')">
+      <div class="ico">⚡</div><h3>GPUs</h3><p>H100 · A100 · L4<br>Parallel matrix ops</p>
+    </div>
+    <div class="iitem" id="ii-cpu" onclick="show('cpu')">
+      <div class="ico">💻</div><h3>CPUs</h3><p>Xeon · EPYC<br>APIs, orchestration</p>
+    </div>
+    <div class="iitem" id="ii-mem" onclick="show('memory')">
+      <div class="ico">🧮</div><h3>Memory</h3><p>128GB+ RAM<br>Context & caching</p>
+    </div>
+    <div class="iitem" id="ii-sto" onclick="show('storage')">
+      <div class="ico">💿</div><h3>Storage</h3><p>NVMe SSD<br>Models · vectors · logs</p>
+    </div>
+    <div class="iitem" id="ii-net" onclick="show('network')">
+      <div class="ico">🌐</div><h3>Network</h3><p>High-bandwidth<br>Low-latency, distributed</p>
+    </div>
+  </div>
+</div>
+
+<!-- Info Drawer -->
+<div id="drawer">
+  <button class="close-btn" onclick="closeDrawer()">✕ Close</button>
+  <div id="drawerContent"></div>
+</div>
+
+<!-- Canvas for particles -->
+<canvas id="animCanvas"></canvas>
+
+<!-- Walkthrough bar -->
+<div class="wbar">
+  <button onclick="wPrev()">← Prev</button>
+  <div class="wlabel" id="wlabel">Click any component — or use the walkthrough to trace a query step-by-step</div>
+  <button onclick="wNext()">Next →</button>
+  <button id="playBtn" onclick="togglePlay()">▶ Auto-play</button>
+</div>
+
+<script>
+// ══════════ KNOWLEDGE BASE ══════════
+const INFO = {
+  query: {
+    title: "1. User Query",
+    badge: "Entry Point", bc: "#1d4ed8",
+    sections: [
+      { h: "What happens here", p: "The user types a natural-language question — e.g., <em>\"What is our Q3 revenue forecast?\"</em>. This is the starting point for the entire online pipeline." },
+      { h: "Why it matters", p: "The quality of the query directly affects retrieval precision downstream. A vague query → vague chunks retrieved → vague answer from the LLM." },
+      { h: "Real-world entry points", items: ["Chat widget: user sends a message", "Search bar: user types keywords", "Voice assistant: speech → text → query", "API client: sends structured JSON payload", "Scheduled job: synthetic query for automation"] },
+      { h: "Key insight", hl: "The system can't fully fix a bad question — but Step 2 (Query Processing) can normalize, expand, and re-rank it to improve retrieval accuracy." }
+    ]
+  },
+  processing: {
+    title: "2. Query Processing",
+    badge: "Pre-processing", bc: "#166534",
+    sections: [
+      { h: "What happens here", p: "The raw query is cleaned, normalized, and converted into a dense vector embedding — putting it into the same mathematical space as stored document chunks." },
+      { h: "Three sub-steps", items: [
+        "<strong>Clean / normalize</strong> — lowercase, strip noise, fix typos, remove stop words",
+        "<strong>Detect intent</strong> — classify question type: factual, comparison, summarization, generation",
+        "<strong>Create embedding</strong> — run through an embedding model (e.g., OpenAI text-embedding-3-small → 1536 dims, or text-embedding-3-large → 3072 dims)"
+      ]},
+      { h: "Why embeddings instead of keyword search?", p: "Embeddings capture semantic meaning, not just exact words. \"What is our profit?\" and \"How much did we earn?\" produce similar vectors, so the same relevant documents are retrieved even with different wording." },
+      { h: "Key insight", hl: "CRITICAL: The embedding model used at query time MUST be identical to the model used during document ingestion. Mixing models produces garbage retrieval — vectors live in different spaces." }
+    ]
+  },
+  rag: {
+    title: "3. Retrieval — RAG",
+    badge: "Retrieval-Augmented Generation", bc: "#7c3aed",
+    sections: [
+      { h: "What is RAG?", p: "Retrieval-Augmented Generation is the technique of fetching relevant document chunks from a knowledge base and injecting them into the LLM prompt — so the model answers from <em>your data</em>, not from its training memory." },
+      { h: "How retrieval works", items: [
+        "Query vector lands in the same high-dimensional space as stored chunks",
+        "Vector DB computes cosine similarity against all stored vectors",
+        "Top-K most similar chunks are returned (e.g., K = 5)",
+        "Optional: metadata filters narrow candidates first (e.g., date > 2024, source = 'finance')"
+      ]},
+      { h: "Why RAG instead of fine-tuning?", items: [
+        "No training cost — retrieval is fast and cheap",
+        "Data stays fresh — update the DB, not the model weights",
+        "Explainable — you can show exactly which documents were used",
+        "Safer — the model is grounded in facts you control, reducing hallucination"
+      ]},
+      { h: "Key insight", hl: "RAG is the knowledge bridge. The LLM provides reasoning. The Vector DB provides memory. Together they dramatically outperform either alone — and they solve the LLM's knowledge cutoff problem entirely." }
+    ]
+  },
+  prompt: {
+    title: "4. Prompt Construction",
+    badge: "Context Assembly", bc: "#b45309",
+    sections: [
+      { h: "What happens here", p: "The retrieved chunks, the original user question, and system instructions are assembled into a single structured prompt sent to the LLM." },
+      { h: "Typical prompt structure", items: [
+        "<strong>System prompt</strong> — role definition, rules, output format constraints",
+        "<strong>Retrieved context</strong> — the K chunks from the Vector DB",
+        "<strong>User question</strong> — the original query, verbatim",
+        "<strong>Instructions</strong> — \"Answer only from the context above. Cite sources.\""
+      ]},
+      { h: "Context window limits", p: "GPT-4o: 128K tokens. Claude Sonnet 4: 200K (1M for select customers). Each retrieved chunk ≈ 200–500 tokens, so K=5 chunks ≈ 1,000–2,500 tokens of your budget." },
+      { h: "Why this step matters", p: "The LLM only sees what's in the prompt. Garbage in = garbage out. Well-structured prompts with clearly delineated context produce accurate, cited answers." },
+      { h: "Key insight", hl: "Prompt engineering is where engineering meets craft. Chunk ordering, separator tokens, citation instructions, and format constraints all significantly affect answer quality." }
+    ]
+  },
+  llmgen: {
+    title: "5. LLM Generation",
+    badge: "AI Inference", bc: "#0f766e",
+    sections: [
+      { h: "What happens here", p: "The fully constructed prompt is sent to a Large Language Model. The model generates a grounded answer using only the context injected in the prompt." },
+      { h: "How LLMs generate text (simplified)", items: [
+        "Tokenize: the prompt is split into subword tokens",
+        "Forward pass: tokens run through transformer layers (self-attention + FFN)",
+        "Next-token prediction: the model outputs a probability distribution over the vocabulary",
+        "Sampling: one token is selected (temperature, top-p control randomness)",
+        "Repeat: until end-of-sequence token or max_tokens limit"
+      ]},
+      { h: "Why 'grounded'?", p: "Because the retrieved chunks are in the prompt, the model can cite sources and is constrained from fabricating facts not present in the context — dramatically reducing hallucination." },
+      { h: "Hosted vs Self-hosted", items: [
+        "Hosted (OpenAI, Anthropic) — easy setup, fast, expensive at high volume",
+        "Self-hosted (vLLM + Llama 3 70B) — cheaper at scale, full control, requires GPU infrastructure"
+      ]},
+      { h: "Key insight", hl: "The LLM is the brain — but without RAG, it hallucinates. Without a good prompt, it drifts. The LLM is only as good as what you feed it." }
+    ]
+  },
+  response: {
+    title: "6. Response",
+    badge: "Output to User", bc: "#065f46",
+    sections: [
+      { h: "What happens here", p: "The raw LLM output is post-processed, formatted, and returned to the user — often with citations linking back to the source documents." },
+      { h: "Post-processing steps", items: [
+        "<strong>Citations</strong> — map text claims back to specific source chunks and docs",
+        "<strong>Formatting</strong> — markdown, JSON, tables, or HTML as required",
+        "<strong>Guardrails</strong> — check for off-topic, harmful, or policy-violating content",
+        "<strong>Safety</strong> — PII redaction, content filtering, confidence scoring"
+      ]},
+      { h: "What the user sees", p: "A clear, accurate answer with links to source documents. This closes the loop from question to grounded, cited answer." },
+      { h: "Key insight", hl: "Post-processing is chronically undervalued. A brilliant answer without citations, or formatted poorly, destroys user trust immediately. The last mile matters." }
+    ]
+  },
+  ingestion: {
+    title: "Data Ingestion Pipeline",
+    badge: "Offline / Continuous", bc: "#1d4ed8",
+    sections: [
+      { h: "Purpose", p: "This pipeline runs offline (batch) or continuously (streaming) to convert raw documents into searchable vector embeddings stored in the Vector DB. It runs before any user queries." },
+      { h: "Step-by-step", items: [
+        "<strong>1. Extract / Load</strong> — pull docs from PDFs, websites, databases, APIs, emails, Confluence, SharePoint",
+        "<strong>2. Chunking</strong> — split docs into ~200–500 token chunks (paragraph, sentence-window, or fixed-size with overlap)",
+        "<strong>3. Embedding Generation</strong> — run each chunk through embedding model → float vector (e.g., 1536 dims)",
+        "<strong>4. Metadata Extraction</strong> — extract date, author, source, document type, tags, version",
+        "<strong>5. Store in Vector DB</strong> — upsert vector + metadata + original text as one record"
+      ]},
+      { h: "Why chunking strategy matters so much", p: "Chunks too large → noisy retrieval (irrelevant content mixed in). Chunks too small → lack of context, broken sentences. ~300–500 tokens with 10–15% overlap is a solid starting point." },
+      { h: "Key insight", hl: "This is the highest-leverage step to get right. Bad chunking or mismatched embedding models = poor retrieval = poor answers, no matter how good your LLM is. Garbage in, garbage out." }
+    ]
+  },
+  vectordb: {
+    title: "Vector Database",
+    badge: "The Memory", bc: "#7c3aed",
+    sections: [
+      { h: "What is it?", p: "A database purpose-built for storing and searching high-dimensional float vectors — the numerical fingerprints of your document chunks." },
+      { h: "How similarity search works", items: [
+        "Each chunk is stored as a vector of e.g. 1,536 floats",
+        "Query vector arrives after Step 2 embedding",
+        "DB computes cosine similarity (or dot product) vs. all stored vectors",
+        "Returns Top-K closest vectors — the most semantically similar chunks",
+        "HNSW (Hierarchical Navigable Small World) index enables millisecond ANN search at billion-vector scale"
+      ]},
+      { h: "Popular Vector DBs", items: [
+        "<strong>Pinecone</strong> — fully managed, easy to use, production-proven",
+        "<strong>Weaviate</strong> — open-source, built-in ML integration, hybrid search",
+        "<strong>Qdrant</strong> — high-performance, Rust-based, excellent metadata filtering",
+        "<strong>Milvus</strong> — battle-tested, enterprise-scale, flexible deployment"
+      ]},
+      { h: "Key insight", hl: "ANN (Approximate Nearest Neighbor) algorithms sacrifice a tiny bit of recall for massive speed gains. Exact nearest-neighbor search doesn't scale beyond millions of vectors." }
+    ]
+  },
+  apporch: {
+    title: "Application / Orchestration Layer",
+    badge: "The Coordinator", bc: "#b45309",
+    sections: [
+      { h: "Purpose", p: "This layer sits between the user and all backend systems. It coordinates the entire query flow, enforces security policy, and assembles the final LLM prompt." },
+      { h: "Components", items: [
+        "<strong>API Gateway</strong> — authentication (JWT, API keys), rate limiting, routing, load balancing, logging",
+        "<strong>Query Orchestrator</strong> — decides retrieval strategy, handles multi-hop reasoning, manages tools and agent loops",
+        "<strong>Prompt Builder</strong> — assembles system prompt + retrieved context + user query into final prompt string",
+        "<strong>Response Post-processor</strong> — formats output, adds citations, runs content guardrails, returns to client"
+      ]},
+      { h: "Orchestration frameworks", items: [
+        "<strong>LangChain</strong> — chains, agents, tools, conversation memory",
+        "<strong>LlamaIndex</strong> — document-first RAG pipelines, rich index types",
+        "<strong>Haystack</strong> — enterprise pipelines, modular, production-hardened",
+        "<strong>Custom</strong> — direct API calls, maximum control, zero abstraction overhead"
+      ]},
+      { h: "Key insight", hl: "Advanced orchestration enables Agentic RAG — where the LLM can call tools, query APIs, run sub-searches, and synthesize multi-step answers before returning a final response." }
+    ]
+  },
+  llms: {
+    title: "Large Language Models (LLMs)",
+    badge: "The Brain", bc: "#0f766e",
+    sections: [
+      { h: "What is an LLM?", p: "A neural network (transformer) trained on vast amounts of text. It learns to predict the most likely next token given a prompt — and through this simple objective, it develops reasoning, writing, and comprehension capabilities." },
+      { h: "Hosted providers", items: [
+        "OpenAI — GPT-4o, GPT-5, o1, o3 (reasoning models)",
+        "Anthropic — Claude Opus 4, Claude Sonnet 4, Claude Haiku 4",
+        "Google — Gemini 2.5 Pro, Gemini 2.5 Flash",
+        "Mistral AI — Mistral Large 2, Mixtral 8x22B"
+      ]},
+      { h: "Self-hosted (local) models", items: [
+        "Meta Llama 3 / 3.1 (8B, 70B, 405B) — near-frontier quality, Llama Community License (free for most uses)",
+        "Mistral 7B / Mixtral — Apache 2.0, fast and efficient",
+        "Run with vLLM (production throughput), Ollama (local dev), or llama.cpp (CPU-capable)",
+        "Needs GPU: A100/H100 for 70B+, RTX 4090 (24GB) for 7B–13B models"
+      ]},
+      { h: "Key insight", hl: "Bigger models ≠ always better for your use case. A fine-tuned 13B model on domain-specific data often beats GPT-4 at 1/20th the cost. Match model size to task complexity." }
+    ]
+  },
+  gpu: {
+    title: "GPUs — Why They're Essential for AI",
+    badge: "Parallel Compute", bc: "#7c3aed",
+    sections: [
+      { h: "CPU vs GPU for AI workloads", p: "CPUs have 8–64 high-frequency sequential cores optimized for branching logic. GPUs have thousands of smaller parallel cores designed for matrix math — which is the core operation in every transformer layer." },
+      { h: "GPU vs CPU comparison", items: [
+        "Cores: CPU 8–64 vs GPU thousands (H100: 16,896 CUDA cores)",
+        "Design: CPU sequential → GPU massively parallel",
+        "LLM training: CPU impractical → GPU essential",
+        "LLM inference: CPU 10–100× slower → GPU fast (< 1s per token)",
+        "Embedding generation: CPU slow → GPU near-instant batch"
+      ]},
+      { h: "Common GPU choices", items: [
+        "NVIDIA H100 SXM — flagship, 80GB HBM3, 3.35 TB/s bandwidth, for large model training",
+        "NVIDIA A100 — previous gen, widely available, 40GB or 80GB",
+        "NVIDIA L4 — inference-optimized, 24GB, power-efficient, good cost/perf",
+        "RTX 4090 — consumer, 24GB VRAM, runs 7B–13B models locally"
+      ]},
+      { h: "Key insight", hl: "A 70B LLM at FP16 precision requires ~140GB VRAM = two H100 80GB cards minimum. INT4 quantization cuts this to ~35GB = one card. Quantization trades small quality loss for massive hardware savings." }
+    ]
+  },
+  cpu: {
+    title: "CPUs — The Orchestrators",
+    badge: "General Purpose Compute", bc: "#475569",
+    sections: [
+      { h: "Role in an AI system", p: "CPUs handle everything that isn't matrix math: API routing, business logic, pre/post-processing, database queries, chunking, metadata extraction, and orchestration loops." },
+      { h: "Typical CPU tasks", items: [
+        "Running the web/API server (FastAPI, Express, Flask)",
+        "Document chunking and text preprocessing",
+        "Orchestration logic (LangChain agent decision loops)",
+        "Vector DB metadata filtering and sorting",
+        "Response formatting, citation extraction, guardrail checks"
+      ]},
+      { h: "Common CPU choices", items: [
+        "Intel Xeon Scalable — high core count, enterprise reliability",
+        "AMD EPYC — exceptional memory bandwidth, great for data-intensive tasks",
+        "AWS Graviton3 — ARM-based, 40% better price/performance for API workloads"
+      ]},
+      { h: "Key insight", hl: "Don't over-provision CPUs for inference — your bottleneck is almost always the GPU or the LLM API call latency. Optimize GPU utilization first." }
+    ]
+  },
+  memory: {
+    title: "Memory (RAM)",
+    badge: "Working Space", bc: "#0f766e",
+    sections: [
+      { h: "Why you need large RAM for AI", p: "LLM inference loads model weights into memory. A 7B model at FP16 = ~14GB VRAM. A 70B model = ~140GB. System RAM also holds the vector index cache and document batches during ingestion." },
+      { h: "Key uses of RAM in AI systems", items: [
+        "<strong>Model weights</strong> — loaded once into GPU VRAM, cached for repeated fast inference",
+        "<strong>KV cache</strong> — stores attention keys/values for long contexts (can be GBs for 100K+ token contexts)",
+        "<strong>Vector index (HNSW graph)</strong> — lives entirely in RAM for fast ANN search",
+        "<strong>Request batching buffer</strong> — multiple concurrent queries processed simultaneously for throughput"
+      ]},
+      { h: "RAM sizing rules of thumb", p: "Production RAG system: 64GB system RAM for the app server. 128GB+ for the Vector DB node (index in RAM). GPU VRAM must fit your model (7B = 14GB FP16, 70B = 140GB FP16)." },
+      { h: "Key insight", hl: "RAM is cheap compared to GPU downtime. Over-provision system RAM — if the HNSW index is evicted from RAM to disk, your search latency jumps from milliseconds to seconds." }
+    ]
+  },
+  storage: {
+    title: "Storage",
+    badge: "Persistence Layer", bc: "#b45309",
+    sections: [
+      { h: "What needs to be stored in an AI system", items: [
+        "<strong>Raw documents</strong> — original PDFs, HTML, text, for re-ingestion and citation display",
+        "<strong>Vector embeddings</strong> — serialized to disk between restarts (can be TBs at scale)",
+        "<strong>Model weights</strong> — LLM checkpoint files: 7B = 14GB, 70B = 140GB, GPT-4 class = 1TB+",
+        "<strong>Query & response logs</strong> — for evaluation, monitoring, fine-tuning data collection",
+        "<strong>HNSW index files</strong> — vector DB index snapshots for fast restarts"
+      ]},
+      { h: "Why NVMe SSD matters", p: "Loading a 70B model from a spinning HDD takes 10–15 minutes. NVMe SSD: under 60 seconds. For latency-sensitive inference endpoints, fast storage directly determines cold-start time." },
+      { h: "Key insight", hl: "Use tiered storage: hot data (current model weights, active vector index) on NVMe SSD. Warm data (recent docs, logs) on SATA SSD. Cold data (archive, old model versions) on S3 / object store." }
+    ]
+  },
+  network: {
+    title: "Network",
+    badge: "The Connective Tissue", bc: "#1d4ed8",
+    sections: [
+      { h: "Why network is critical", p: "In a distributed AI system, components run on different machines: app server → vector DB → GPU inference server. Every network hop adds latency. In real-time chat, 200ms+ feels broken." },
+      { h: "Key networking considerations", items: [
+        "<strong>High bandwidth</strong> — moving embeddings, model outputs, and large context payloads between services",
+        "<strong>Low latency</strong> — target < 200ms time-to-first-token for chat UX",
+        "<strong>GPU interconnect</strong> — NVLink (within a server) or InfiniBand (across servers) for multi-GPU tensor parallelism",
+        "<strong>CDN</strong> — cache static responses and serve globally distributed users"
+      ]},
+      { h: "Typical latency budget for a RAG query", items: [
+        "Query embedding generation: ~20ms",
+        "Vector search (Top-5): ~5–15ms",
+        "Prompt assembly: ~2ms",
+        "LLM first token (GPT-4o hosted): ~400ms–1.5s",
+        "Post-processing + network return: ~30ms",
+        "Total target: < 3s end-to-end"
+      ]},
+      { h: "Key insight", hl: "Co-locate your app server, vector DB, and GPU inference in the same availability zone / data center. Cross-region calls add 100–300ms per hop — unacceptable for real-time chat." }
+    ]
+  }
+};
+
+// ══════════ DRAWER ══════════
+function show(key) {
+  const d = INFO[key]; if (!d) return;
+  let html = `<h2>${d.title}</h2>
+    <span class="badge" style="background:${d.bc}22;color:${d.bc};border:1px solid ${d.bc}55">${d.badge}</span>`;
+  d.sections.forEach(s => {
+    html += `<div class="dsec"><h3>${s.h}</h3>`;
+    if (s.p)  html += `<p>${s.p}</p>`;
+    if (s.items) { html += '<ul>'; s.items.forEach(i => html += `<li>${i}</li>`); html += '</ul>'; }
+    if (s.hl) html += `<div class="hl-box">${s.hl}</div>`;
+    html += '</div>';
+  });
+  document.getElementById('drawerContent').innerHTML = html;
+  document.getElementById('drawer').classList.add('open');
+  const w = WALK.find(x => x.key === key);
+  if (w) { document.getElementById('wlabel').textContent = w.label; wi = WALK.indexOf(w); }
+}
+function closeDrawer() { document.getElementById('drawer').classList.remove('open'); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeDrawer();
+  if (e.key === 'ArrowRight') wNext();
+  if (e.key === 'ArrowLeft')  wPrev();
+});
+
+// ══════════ WALKTHROUGH ══════════
+const WALK = [
+  { key:'ingestion',   label:'Step 0 (offline): Documents are chunked, embedded, and stored in the Vector DB' },
+  { key:'query',       label:'Step 1: User types a natural-language question' },
+  { key:'processing',  label:'Step 2: Query is cleaned and converted to a vector embedding' },
+  { key:'rag',         label:'Step 3: Vector DB finds Top-K most similar document chunks (RAG)' },
+  { key:'vectordb',    label:'Zoom in: How the Vector DB finds similar chunks using ANN search' },
+  { key:'apporch',     label:'Zoom in: Orchestration layer assembles the final LLM prompt' },
+  { key:'prompt',      label:'Step 4: System prompt + context chunks + user question are assembled' },
+  { key:'llmgen',      label:'Step 5: LLM generates a grounded answer from the injected context' },
+  { key:'llms',        label:'Zoom in: Hosted vs self-hosted LLM options and how they generate tokens' },
+  { key:'gpu',         label:'Zoom in: Why GPUs are essential — parallel matrix math at scale' },
+  { key:'response',    label:'Step 6: Answer is post-processed, cited, and returned to the user' },
+];
+let wi = -1;
+let playTimer = null;
+function wNext() { wi = (wi + 1) % WALK.length; show(WALK[wi].key); }
+function wPrev() { wi = (wi - 1 + WALK.length) % WALK.length; show(WALK[wi].key); }
+function togglePlay() {
+  const btn = document.getElementById('playBtn');
+  if (playTimer) {
+    clearInterval(playTimer); playTimer = null;
+    btn.textContent = '▶ Auto-play'; btn.style.background = '#064e3b'; btn.style.borderColor = '#059669';
+  } else {
+    wNext(); playTimer = setInterval(wNext, 4000);
+    btn.textContent = '⏸ Pause'; btn.style.background = '#7f1d1d'; btn.style.borderColor = '#dc2626';
+  }
+}
+
+// ══════════ PARTICLE ANIMATION ══════════
+const canvas = document.getElementById('animCanvas');
+const ctx    = canvas.getContext('2d');
+function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+resize(); window.addEventListener('resize', resize);
+
+function rect(id) {
+  const el = document.getElementById(id);
+  return el ? el.getBoundingClientRect() : null;
+}
+
+const STEP_IDS = ['fs1','fs2','fs3','fs4','fs5','fs6'];
+const COLORS   = ['#60a5fa','#4ade80','#c084fc','#fbbf24','#2dd4bf','#6ee7b7'];
+
+class Particle {
+  constructor() { this.init(); }
+  init() {
+    this.si = Math.floor(Math.random() * (STEP_IDS.length - 1));
+    this.t  = Math.random();
+    this.sp = 0.004 + Math.random() * 0.004;
+    this.sz = 2.5 + Math.random() * 2.5;
+    this.a  = 0.6 + Math.random() * 0.4;
+    this.col= COLORS[this.si];
+  }
+  advance() {
+    this.t += this.sp;
+    if (this.t >= 1) {
+      this.si++;
+      this.t = 0;
+      if (this.si >= STEP_IDS.length - 1) { this.init(); return; }
+      this.col = COLORS[this.si];
+    }
+  }
+  draw() {
+    const r1 = rect(STEP_IDS[this.si]);
+    const r2 = rect(STEP_IDS[this.si + 1]);
+    if (!r1 || !r2) return;
+    const x1 = r1.right, y1 = r1.top + r1.height / 2;
+    const x2 = r2.left,  y2 = r2.top + r2.height / 2;
+    const px = x1 + (x2 - x1) * this.t;
+    const py = y1 + (y2 - y1) * this.t;
+    ctx.save();
+    ctx.shadowBlur = 10; ctx.shadowColor = this.col;
+    ctx.globalAlpha = this.a;
+    ctx.fillStyle = this.col;
+    ctx.beginPath(); ctx.arc(px, py, this.sz, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = this.a * 0.25;
+    ctx.beginPath(); ctx.arc(px - (x2-x1)*0.04, py, this.sz * 0.55, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+const particles = Array.from({ length: 22 }, () => { const p = new Particle(); p.t = Math.random(); return p; });
+function animate() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles.forEach(p => { p.advance(); p.draw(); });
+  requestAnimationFrame(animate);
+}
+animate();
+</script>
+</body>
+</html>
